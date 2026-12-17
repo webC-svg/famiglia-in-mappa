@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="it"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Famiglia in Mappa</title>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>body{font-family:system-ui,Arial;margin:0;background:#eef4fb;color:#123}header{background:#1769c2;color:#fff;padding:16px;font-size:22px;font-weight:700}#map{height:52vh;min-height:340px}.card{background:#fff;margin:12px;padding:16px;border-radius:16px;box-shadow:0 2px 10px #0002}input,textarea{width:100%;box-sizing:border-box;padding:14px;margin:6px 0 12px;border:1px solid #bbb;border-radius:10px;font-size:17px}button{width:100%;padding:16px;border:0;border-radius:12px;background:#1769c2;color:#fff;font-size:18px;font-weight:700;margin:6px 0}.verde{background:#159947}.rosso{background:#c62828}.grigio{background:#607d8b}.membro{border-top:1px solid #ddd;padding:12px 0}.ok{color:#159947;font-weight:700}label{font-weight:700}.piccolo{font-size:14px;color:#555}</style></head>
+<body><header>👨‍👩‍👧 Famiglia in Mappa</header>
+<div id="figlio" style="display:none"><div class="card"><h2 id="ciao"></h2><p>Premi il pulsante e poi <b>Consenti</b> quando il telefono chiede la posizione.</p><button class="verde" id="start">📍 Consenti e condividi la mia posizione</button><button class="rosso" id="stop" style="display:none">Ferma condivisione</button><p id="statoFiglio"></p><p class="piccolo">Lascia questa pagina aperta in Chrome. Se si ferma, disattiva il risparmio batteria per Chrome.</p></div></div>
+<div id="genitore"><div id="map"></div>
+<div class="card"><div id="badge">Collegamento a Firebase…</div><h3>Codice segreto famiglia</h3><input id="codice" readonly><p class="piccolo">Non darlo a estranei. Per collegare un altro tuo telefono, incollalo qui sotto.</p><input id="codiceNuovo" placeholder="Incolla un codice esistente"><button class="grigio" id="usaCodice">Usa questo codice</button></div>
+<div class="card"><h3>Aggiungi un figlio</h3><label>Nome</label><input id="nome" placeholder="Es. Mario"><label>Email</label><input id="email" type="email" placeholder="mario@email.it"><button id="aggiungi">Aggiungi e crea invito</button><div id="invito"></div></div>
+<div class="card"><h3>Dove sono</h3><div id="lista">Nessuna posizione ricevuta ancora.</div><button id="aggiorna">Aggiorna ora</button></div></div>
+<script>
+const DB="https://famiglia-in-mappa-default-rtdb.europe-west1.firebasedatabase.app";
+const q=new URLSearchParams(location.search), san=e=>e.trim().toLowerCase().replace(/[.#$\[\]\/]/g,"_");
+let codice=q.get("codice")||localStorage.getItem("codiceFamiglia");
+if(!codice)codice=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,"0")).join("");
+localStorage.setItem("codiceFamiglia",codice);
+if(q.get("invito")==="1"){
+ genitore.style.display="none";figlio.style.display="block";
+ const nome=q.get("nome")||"",email=q.get("email")||"";ciao.textContent="Ciao "+nome+" 👋";let watch=null;
+ start.onclick=()=>{watch=navigator.geolocation.watchPosition(async p=>{
+  const d={nome,email,lat:p.coords.latitude,lng:p.coords.longitude,precisione:Math.round(p.coords.accuracy),aggiornatoIl:Date.now()};
+  try{await fetch(`${DB}/famiglie/${codice}/posizioni/${san(email)}.json`,{method:"PUT",body:JSON.stringify(d)});
+  statoFiglio.innerHTML="✅ <b>Stai condividendo la posizione</b><br>Precisione: circa "+d.precisione+" metri<br>Aggiornato: "+new Date().toLocaleTimeString("it-IT");stop.style.display="block";}
+  catch(e){statoFiglio.textContent="Errore di collegamento, controlla internet.";}
+ },e=>{statoFiglio.innerHTML="❌ Posizione non consentita.<br>Android: Impostazioni → App → Chrome → Autorizzazioni → Posizione → <b>Consenti</b>, e attiva il GPS.";},{enableHighAccuracy:true,maximumAge:5000,timeout:15000});};
+ stop.onclick=()=>{if(watch!==null)navigator.geolocation.clearWatch(watch);statoFiglio.textContent="Condivisione fermata.";stop.style.display="none";};
+}else{
+ document.getElementById("codice").value=codice;
+ const map=L.map("map").setView([40.8518,14.2681],12);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
+ let markers={};
+ usaCodice.onclick=()=>{const c=codiceNuovo.value.trim();if(c.length<8)return alert("Codice troppo corto");localStorage.setItem("codiceFamiglia",c);location.reload();};
+ aggiungi.onclick=()=>{const n=nome.value.trim(),e=email.value.trim();if(!n||!e.includes("@"))return alert("Scrivi nome ed email corretta");
+  const link=location.origin+location.pathname+"?invito=1&codice="+encodeURIComponent(codice)+"&nome="+encodeURIComponent(n)+"&email="+encodeURIComponent(e);
+  invito.innerHTML="<p><b>Link per "+n+"</b><br>Copialo e mandaglielo su WhatsApp o via email:</p><textarea rows='4' readonly onclick='this.select()'>"+link+"</textarea>";};
+ async function carica(){try{const r=await fetch(`${DB}/famiglie/${codice}/posizioni.json`);if(!r.ok)throw 0;const dati=await r.json()||{};
+  badge.innerHTML="✅ <b>Collegato a Firebase</b>";const v=Object.values(dati);
+  lista.innerHTML=v.length?v.map(x=>{const m=Math.round((Date.now()-x.aggiornatoIl)/60000);return `<div class="membro"><b>${x.nome}</b> ${m<=2?'<span class="ok">● In diretta</span>':'● Non in diretta'}<br>${x.email}<br>Aggiornato ${m<1?"ora":m+" min fa"} · precisione circa ${x.precisione} m</div>`;}).join(""):"Nessuna posizione ricevuta ancora. Manda il link di invito a tuo figlio.";
+  v.forEach(x=>{if(markers[x.email])markers[x.email].setLatLng([x.lat,x.lng]);else markers[x.email]=L.marker([x.lat,x.lng]).addTo(map).bindPopup(x.nome);});
+  if(v.length)map.fitBounds(v.map(x=>[x.lat,x.lng]),{padding:[40,40],maxZoom:16});
+ }catch(e){badge.textContent="❌ Errore di collegamento a Firebase";}}
+ aggiorna.onclick=carica;carica();setInterval(carica,5000);
+}
+</script></body></html>
