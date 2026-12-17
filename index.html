@@ -7,7 +7,7 @@
 <body><header>👨‍👩‍👧 Famiglia in Mappa</header>
 <div id="figlio" style="display:none"><div class="card"><h2 id="ciao"></h2><p>Premi il pulsante e poi <b>Consenti</b> quando il telefono chiede la posizione.</p><button class="verde" id="start">📍 Consenti e condividi la mia posizione</button><button class="rosso" id="stop" style="display:none">Ferma condivisione</button><p id="statoFiglio"></p><p class="piccolo">Lascia questa pagina aperta in Chrome. Se si ferma, disattiva il risparmio batteria per Chrome.</p></div></div>
 <div id="genitore"><div id="map"></div>
-<div class="card"><div id="badge">Collegamento a Firebase…</div><h3>Codice segreto famiglia</h3><input id="codice" readonly><p class="piccolo">Non darlo a estranei. Per collegare un altro tuo telefono, incollalo qui sotto.</p><input id="codiceNuovo" placeholder="Incolla un codice esistente"><button class="grigio" id="usaCodice">Usa questo codice</button></div>
+<div class="card"><div id="badge">Collegamento a Firebase…</div><h3>Codice segreto famiglia</h3><input id="codice" readonly><p class="piccolo">Non darlo a estranei. Per collegare un altro tuo telefono, incollalo qui sotto.</p><input id="codiceNuovo" placeholder="Incolla un codice esistente o scrivine uno nuovo lungo"><button class="grigio" id="usaCodice">Usa questo codice</button><button class="grigio" id="nuovoCodice">🔄 Genera un nuovo codice segreto</button><p class="piccolo">Se cambi codice, devi rimandare il link di invito ai tuoi figli: le vecchie posizioni restano sul vecchio codice.</p></div>
 <div class="card"><h3>Aggiungi un figlio</h3><label>Nome</label><input id="nome" placeholder="Es. Mario"><label>Email</label><input id="email" type="email" placeholder="mario@email.it"><button id="aggiungi">Aggiungi e crea invito</button><div id="invito"></div></div>
 <div class="card"><h3>Dove sono</h3><div id="lista">Nessuna posizione ricevuta ancora.</div><button id="aggiorna">Aggiorna ora</button></div></div>
 <script>
@@ -30,7 +30,8 @@ if(q.get("invito")==="1"){
  document.getElementById("codice").value=codice;
  const map=L.map("map").setView([40.8518,14.2681],12);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
  let markers={};
- usaCodice.onclick=()=>{const c=codiceNuovo.value.trim();if(c.length<8)return alert("Codice troppo corto");localStorage.setItem("codiceFamiglia",c);location.reload();};
+ usaCodice.onclick=()=>{const c=codiceNuovo.value.trim().replace(/[^A-Za-z0-9_-]/g,"");if(c.length<12)return alert("Codice troppo corto: usa almeno 12 caratteri, meglio se lungo e difficile da indovinare");if(!confirm("Cambiare codice famiglia? Dovrai rimandare gli inviti ai tuoi figli."))return;localStorage.setItem("codiceFamiglia",c);location.reload();};
+ nuovoCodice.onclick=()=>{if(!confirm("Generare un nuovo codice segreto? Dovrai rimandare gli inviti ai tuoi figli."))return;const c=Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b=>b.toString(16).padStart(2,"0")).join("");localStorage.setItem("codiceFamiglia",c);location.reload();};
  aggiungi.onclick=()=>{const n=nome.value.trim(),e=email.value.trim();if(!n||!e.includes("@"))return alert("Scrivi nome ed email corretta");
   const link=location.origin+location.pathname+"?invito=1&codice="+encodeURIComponent(codice)+"&nome="+encodeURIComponent(n)+"&email="+encodeURIComponent(e);
   invito.innerHTML="<p><b>Link per "+n+"</b><br>Copialo e mandaglielo su WhatsApp o via email:</p><textarea rows='4' readonly onclick='this.select()'>"+link+"</textarea>";};
