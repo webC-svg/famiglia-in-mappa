@@ -20,24 +20,21 @@ if(q.get("invito")==="1"){
  genitore.style.display="none";figlio.style.display="block";
  const nome=q.get("nome")||"",email=q.get("email")||"";ciao.textContent="Ciao "+nome+" 👋";let watch=null,timer=null,attivo=false,wake=null;
  async function invia(p){const d={nome,email,lat:p.coords.latitude,lng:p.coords.longitude,precisione:Math.round(p.coords.accuracy),aggiornatoIl:Date.now()};
-  try{await fetch(`${DB}/famiglie/${codice}/posizioni/${san(email)}.json`,{method:"PUT",body:JSON.stringify(d),keepalive:true});
+  try{const r=await fetch(`${DB}/famiglie/${encodeURIComponent(codice)}/posizioni/${encodeURIComponent(san(email))}.json`,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(d)});
+  if(!r.ok)throw new Error("Firebase ha risposto "+r.status+" "+(await r.text()).slice(0,120));
   statoFiglio.innerHTML="✅ <b>Stai condividendo la posizione</b><br>Precisione: circa "+d.precisione+" metri<br>Aggiornato: "+new Date().toLocaleTimeString("it-IT");stop.style.display="block";start.textContent="📍 Condivisione attiva";}
-  catch(e){statoFiglio.textContent="Errore di collegamento, riprovo da solo tra poco…";}}
+  catch(e){statoFiglio.innerHTML="❌ Errore di collegamento, riprovo da solo tra poco…<br><small>Dettaglio: "+e.message+"<br>Internet: "+(navigator.onLine?"sembra attivo":"spento")+"</small>";}}
  function errore(e){statoFiglio.innerHTML="❌ Posizione non consentita o GPS spento.<br>Android: Impostazioni → App → Chrome → Autorizzazioni → Posizione → <b>Consenti</b>, e attiva il GPS.";}
  function avvia(){if(attivo)return;attivo=true;localStorage.setItem("condivisioneAttiva","1");
   if(navigator.wakeLock)navigator.wakeLock.request("screen").then(w=>wake=w).catch(()=>{});
   watch=navigator.geolocation.watchPosition(invia,errore,{enableHighAccuracy:true,maximumAge:5000,timeout:20000});
   timer=setInterval(()=>navigator.geolocation.getCurrentPosition(invia,()=>{},{enableHighAccuracy:true,maximumAge:10000,timeout:20000}),20000);}
- function riavvia(){if(localStorage.getItem("condivisioneAttiva")==="1"&&!attivo)avvia();
-  else if(attivo)navigator.geolocation.getCurrentPosition(invia,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});}
+ function riavvia(){if(localStorage.getItem("condivisioneAttiva")==="1"&&!attivo)avvia();else if(attivo)navigator.geolocation.getCurrentPosition(invia,()=>{},{enableHighAccuracy:true,maximumAge:0,timeout:20000});}
  start.onclick=avvia;
  stop.onclick=()=>{attivo=false;localStorage.setItem("condivisioneAttiva","0");if(watch!==null)navigator.geolocation.clearWatch(watch);clearInterval(timer);if(wake)wake.release();statoFiglio.textContent="Condivisione fermata.";stop.style.display="none";start.textContent="📍 Consenti e condividi la mia posizione";};
  document.addEventListener("visibilitychange",()=>{if(!document.hidden)riavvia();});
  window.addEventListener("focus",riavvia);window.addEventListener("pageshow",riavvia);window.addEventListener("online",riavvia);
- if(localStorage.getItem("condivisioneAttiva")==="1"){
-   if(navigator.permissions)navigator.permissions.query({name:"geolocation"}).then(r=>{if(r.state==="granted")avvia();else statoFiglio.textContent="Premi una volta il pulsante verde per riattivare.";}).catch(()=>avvia());
-   else avvia();
- }
+ if(localStorage.getItem("condivisioneAttiva")==="1"){if(navigator.permissions)navigator.permissions.query({name:"geolocation"}).then(r=>{if(r.state==="granted")avvia();else statoFiglio.textContent="Premi una volta il pulsante verde per riattivare.";}).catch(()=>avvia());else avvia();}
 }else{
  document.getElementById("codice").value=codice;
  const map=L.map("map").setView([40.8518,14.2681],12);L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png",{attribution:"© OpenStreetMap"}).addTo(map);
